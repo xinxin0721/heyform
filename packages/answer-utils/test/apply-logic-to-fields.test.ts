@@ -404,3 +404,88 @@ test('apply to fields with thank you page', () => {
   expect(result.fields.length).toBe(1)
   expect(result.fields[0].id).toBe(fields[0].id)
 })
+
+test('apply to fields with navigate referencing deleted field (stale reference)', () => {
+  const _fields: FormField[] = [
+    { id: 'f1', title: 'Q1', kind: FieldKindEnum.SHORT_TEXT },
+    { id: 'f2', title: 'Q2', kind: FieldKindEnum.SHORT_TEXT },
+    { id: 'f3', title: 'Q3', kind: FieldKindEnum.SHORT_TEXT }
+  ]
+  // Navigate target 'deleted_field' does not exist in _fields
+  const _logics: Logic[] = [
+    {
+      fieldId: 'f1',
+      payloads: [
+        {
+          id: 'p1',
+          condition: { comparison: ComparisonEnum.IS, expected: 'yes' },
+          action: { kind: ActionEnum.NAVIGATE, fieldId: 'deleted_field' }
+        }
+      ]
+    }
+  ]
+
+  const result = applyLogicToFields(_fields, _logics, undefined, { f1: 'yes' })
+
+  // Should include all fields since the jump target doesn't exist
+  expect(result.fields.map(f => f.id)).toStrictEqual(['f1', 'f2', 'f3'])
+})
+
+test('apply to fields with mixed valid and stale navigate references', () => {
+  const _fields: FormField[] = [
+    { id: 'f1', title: 'Q1', kind: FieldKindEnum.SHORT_TEXT },
+    { id: 'f2', title: 'Q2', kind: FieldKindEnum.SHORT_TEXT },
+    { id: 'f3', title: 'Q3', kind: FieldKindEnum.SHORT_TEXT },
+    { id: 'f4', title: 'Q4', kind: FieldKindEnum.SHORT_TEXT }
+  ]
+  const _logics: Logic[] = [
+    {
+      fieldId: 'f1',
+      payloads: [
+        {
+          id: 'p1',
+          condition: { comparison: ComparisonEnum.IS, expected: 'a' },
+          action: { kind: ActionEnum.NAVIGATE, fieldId: 'deleted_field' }
+        },
+        {
+          id: 'p2',
+          condition: { comparison: ComparisonEnum.IS, expected: 'yes' },
+          action: { kind: ActionEnum.NAVIGATE, fieldId: 'f3' }
+        }
+      ]
+    }
+  ]
+
+  // f1='yes' doesn't match 'a' (stale rule) but matches 'yes' (valid jump to f3)
+  const result = applyLogicToFields(_fields, _logics, undefined, { f1: 'yes' })
+  expect(result.fields.map(f => f.id)).toStrictEqual(['f1', 'f3', 'f4'])
+})
+
+test('apply to fields skips stale navigate and continues to next valid navigate', () => {
+  const _fields: FormField[] = [
+    { id: 'f1', title: 'Q1', kind: FieldKindEnum.SHORT_TEXT },
+    { id: 'f2', title: 'Q2', kind: FieldKindEnum.SHORT_TEXT },
+    { id: 'f3', title: 'Q3', kind: FieldKindEnum.SHORT_TEXT }
+  ]
+  const _logics: Logic[] = [
+    {
+      fieldId: 'f1',
+      payloads: [
+        {
+          id: 'p1',
+          condition: { comparison: ComparisonEnum.IS, expected: 'yes' },
+          action: { kind: ActionEnum.NAVIGATE, fieldId: 'deleted_field' }
+        },
+        {
+          id: 'p2',
+          condition: { comparison: ComparisonEnum.IS, expected: 'yes' },
+          action: { kind: ActionEnum.NAVIGATE, fieldId: 'f3' }
+        }
+      ]
+    }
+  ]
+
+  // Both conditions match 'yes', but first navigate is stale → skip to second
+  const result = applyLogicToFields(_fields, _logics, undefined, { f1: 'yes' })
+  expect(result.fields.map(f => f.id)).toStrictEqual(['f1', 'f3'])
+})

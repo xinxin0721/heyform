@@ -1,5 +1,6 @@
 import { BadRequestException, HttpStatus } from '@nestjs/common'
 
+import { filterValidLogics } from '@heyform-inc/answer-utils'
 import { Auth, FormGuard } from '@decorator'
 import { FormSchemasType, UpdateFormSchemasInput } from '@graphql'
 import { timestamp } from '@heyform-inc/utils'
@@ -27,10 +28,16 @@ export class UpdateFormSchemasResolver {
 
     const drafts = sanitizeFormDrafts(input.drafts)
 
-    const updates = {
+    const updates: Record<string, any> = {
       _drafts: JSON.stringify(drafts),
       fieldsUpdatedAt: timestamp(),
       version: input.version + 1
+    }
+
+    // 保存草稿时清理引用了已删除字段的逻辑规则
+    const filteredLogics = filterValidLogics(drafts, form.logics)
+    if (JSON.stringify(form.logics || []) !== JSON.stringify(filteredLogics)) {
+      updates.logics = filteredLogics
     }
 
     await this.formService.update(input.formId, updates)

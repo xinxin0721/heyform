@@ -19,6 +19,7 @@ import {
   RESTORE_FORM_GQL,
   TEAMS_GQL,
   TRANSFER_TEAM_GQL,
+  UPDATE_FORM_LOGICS_GQL,
   UPDATE_FORM_SCHEMAS_GQL
 } from './helpers/gql'
 import { randomString, uniqueName } from './helpers/random'
@@ -261,6 +262,139 @@ export function build(baseUrl: string) {
       }
     })
     assert.ok(res.errors.length > 0)
+  })
+
+  // ── Stale logic references after field deletion ──────────────────────────
+  test('updateFormSchemas cleans stale navigate logics and publishForm succeeds', async () => {
+    const owner = await signUpUser(baseUrl, { name: uniqueName('Logic') })
+    const teamId = await owner.client.gqlOk<string>('createTeam', CREATE_TEAM_GQL, {
+      input: { name: uniqueName('Logic WS'), projectName: uniqueName('Logic Seed') }
+    })
+    const teams = await owner.client.gqlOk<any[]>('teams', TEAMS_GQL)
+    const team = teams.find(t => t.id === teamId)
+    const projectId = team.projects[0].id
+
+    // Create form
+    const formId = await owner.client.gqlOk<string>('createForm', CREATE_FORM_GQL, {
+      input: { projectId, name: uniqueName('Logic Form'), interactiveMode: 1, kind: 1 }
+    })
+
+    const detail = await owner.client.gqlOk<any>('formDetail', FORM_DETAIL_GQL, {
+      input: { formId }
+    })
+
+    // Save draft with 3 fields + thank_you
+    const f1 = `f_${randomString(10)}`
+    const f2 = `f_${randomString(10)}`
+    const f3 = `f_${randomString(10)}`
+    const ty = `f_${randomString(10)}`
+    const drafts = [
+      { id: f1, kind: 'short_text', title: ['Q1'], validations: { required: false } },
+      { id: f2, kind: 'short_text', title: ['Q2'], validations: { required: false } },
+      { id: f3, kind: 'short_text', title: ['Q3'], validations: { required: false } },
+      { id: ty, kind: 'thank_you', title: ['Thanks'], validations: { required: false } }
+    ]
+    const updated = await owner.client.gqlOk<any>(
+      'updateFormSchemas',
+      UPDATE_FORM_SCHEMAS_GQL,
+      { input: { formId, drafts, version: detail.version } }
+    )
+
+    // Set navigate logic: f1 → f3
+    await owner.client.gqlOk<boolean>('updateFormLogics', UPDATE_FORM_LOGICS_GQL, {
+      input: {
+        formId,
+        logics: [
+          {
+            fieldId: f1,
+            payloads: [
+              {
+                id: 'p1',
+                condition: { comparison: 'is', expected: 'yes' },
+                action: { kind: 'navigate', fieldId: f3 }
+              }
+            ]
+          }
+        ]
+      }
+    })
+
+    // Delete f3 from the draft and save again
+    const draftsAfterDelete = drafts.filter(d => d.id !== f3)
+    await owner.client.gqlOk<any>('updateFormSchemas', UPDATE_FORM_SCHEMAS_GQL, {
+      input: { formId, drafts: draftsAfterDelete, version: updated.version }
+    })
+
+    // Publish should succeed — stale navigate to f3 was cleaned by updateFormSchemas
+    const publishResult = await owner.client.gql('publishForm', PUBLISH_FORM_GQL, {
+      input: { formId, drafts: draftsAfterDelete, version: updated.version + 1 }
+    })
+    assert.strictEqual(
+      publishResult.errors.length,
+      0,
+      `publish should succeed after draft save cleaned logics, got: ${JSON.stringify(publishResult.errors)}`
+    )
+  })
+
+  test('publishForm rejects drafts with stale navigate references', async () => {
+    const owner = await signUpUser(baseUrl, { name: uniqueName('StaleLogic') })
+    const teamId = await owner.client.gqlOk<string>('createTeam', CREATE_TEAM_GQL, {
+      input: { name: uniqueName('Stale WS'), projectName: uniqueName('Stale Seed') }
+    })
+    const teams = await owner.client.gqlOk<any[]>('teams', TEAMS_GQL)
+    const team = teams.find(t => t.id === teamId)
+    const projectId = team.projects[0].id
+
+    const formId = await owner.client.gqlOk<string>('createForm', CREATE_FORM_GQL, {
+      input: { projectId, name: uniqueName('Stale Form'), interactiveMode: 1, kind: 1 }
+    })
+
+    const detail = await owner.client.gqlOk<any>('formDetail', FORM_DETAIL_GQL, {
+      input: { formId }
+    })
+
+    // Save draft with 2 fields + thank_you
+    const f1 = `f_${randomString(10)}`
+    const f2 = `f_${randomString(10)}`
+    const ty = `f_${randomString(10)}`
+    const drafts = [
+      { id: f1, kind: 'short_text', title: ['Q1'], validations: { required: false } },
+      { id: f2, kind: 'short_text', title: ['Q2'], validations: { required: false } },
+      { id: ty, kind: 'thank_you', title: ['Thanks'], validations: { required: false } }
+    ]
+    const updated = await owner.client.gqlOk<any>(
+      'updateFormSchemas',
+      UPDATE_FORM_SCHEMAS_GQL,
+      { input: { formId, drafts, version: detail.version } }
+    )
+
+    // Set navigate logic that references a non-existent field (simulating a deleted field)
+    await owner.client.gqlOk<boolean>('updateFormLogics', UPDATE_FORM_LOGICS_GQL, {
+      input: {
+        formId,
+        logics: [
+          {
+            fieldId: f1,
+            payloads: [
+              {
+                id: 'p1',
+                condition: { comparison: 'is', expected: 'yes' },
+                action: { kind: 'navigate', fieldId: 'deleted_field_id' }
+              }
+            ]
+          }
+        ]
+      }
+    })
+
+    // Publish directly without saving draft first — logics still reference deleted field
+    const publishResult = await owner.client.gql('publishForm', PUBLISH_FORM_GQL, {
+      input: { formId, drafts, version: updated.version }
+    })
+    assert.ok(
+      publishResult.errors.length > 0,
+      'publish should fail when logics reference non-existent fields'
+    )
   })
 
   return suite

@@ -123,18 +123,23 @@ export function applyLogicToFields(
       for (const navigate of navigates) {
         const { action, condition } = navigate
 
-        // Whether the jump logic in this field has been verified or not
-        field.isTouched = validateCondition(field, condition, values)
+        const isConditionMet = validateCondition(field, condition, values)
 
-        if (field.isTouched) {
+        if (isConditionMet) {
           const jumpFieldId = (action as NavigateAction).fieldId
           const jumpIndex = fields!.findIndex(f => f.id === jumpFieldId)
           const isExists = !!result.fields.find(f => f.id === jumpFieldId)
+
+          // 跳过引用不存在字段的 navigate action，继续检查下一条规则
+          if (jumpIndex < 0) {
+            continue
+          }
 
           // Logic jump only works when sending the respondent forward in the form
           if (!isExists && jumpIndex > index) {
             index = jumpIndex
             isNavigateValidated = true
+            field.isTouched = true
 
             result.fields.push(field)
             break
@@ -142,6 +147,10 @@ export function applyLogicToFields(
         } else {
           field.isTouched = validateRequiredField(field, values)
         }
+      }
+
+      if (!isNavigateValidated && field.isTouched === undefined) {
+        field.isTouched = validateRequiredField(field, values)
       }
     }
 

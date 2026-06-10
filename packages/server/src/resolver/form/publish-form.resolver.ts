@@ -1,5 +1,6 @@
 import { BadRequestException, HttpStatus } from '@nestjs/common'
 
+import { filterValidLogics } from '@heyform-inc/answer-utils'
 import { Auth, FormGuard, Team, User } from '@decorator'
 import { UpdateFormSchemasInput } from '@graphql'
 import { helper, timestamp } from '@heyform-inc/utils'
@@ -34,6 +35,19 @@ export class PublishFormResolver {
     }
 
     const drafts = sanitizeFormDrafts(input.drafts)
+
+    // 发布时校验：如果逻辑规则仍引用已删除的字段，拒绝发布
+    if (helper.isValidArray(form.logics)) {
+      const filteredLogics = filterValidLogics(drafts, form.logics)
+      if (JSON.stringify(form.logics) !== JSON.stringify(filteredLogics)) {
+        throw new BadRequestException({
+          statusCode: HttpStatus.BAD_REQUEST,
+          error: 'stale_logic_references',
+          message:
+            'Some logic rules reference fields that no longer exist. Please save the draft first to clean up stale references.'
+        })
+      }
+    }
 
     const updates: Record<string, any> = {
       fields: drafts,

@@ -59,7 +59,7 @@ function getAttributes(row: IAttribute[], allowedAttributes: string[] = []): Rec
       const value = a.value?.value
 
       if (allowedAttributes.includes(name)) {
-        if (name === 'href' && helper.isValid(value) && UNSAFE_URL_PROTOCOL_REGEX.test(value)) {
+        if (name === 'href' && helper.isValid(value) && UNSAFE_URL_PROTOCOL_REGEX.test(value!)) {
           return
         }
 
