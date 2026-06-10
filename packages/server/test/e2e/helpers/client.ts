@@ -146,10 +146,11 @@ export class E2EClient {
   ): Promise<RestResponse> {
     const boundary = `----heyform-e2e-${Date.now().toString(36)}`
     const fileBuffer = Buffer.isBuffer(file.data) ? file.data : Buffer.from(file.data)
+    const escapedFilename = file.filename.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
     const parts: Buffer[] = [
       Buffer.from(
         `--${boundary}\r\n` +
-          `Content-Disposition: form-data; name="file"; filename="${file.filename}"\r\n` +
+          `Content-Disposition: form-data; name="file"; filename="${escapedFilename}"\r\n` +
           `Content-Type: ${file.contentType}\r\n\r\n`
       ),
       fileBuffer,

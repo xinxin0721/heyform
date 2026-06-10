@@ -11,7 +11,7 @@ import {
   S3_SECRET_ACCESS_KEY,
   UPLOAD_DIR
 } from '@environments'
-import { helper, nanoid } from '@heyform-inc/utils'
+import { helper, nanoid, sanitizeFilename } from '@heyform-inc/utils'
 
 export function getMulterStorage() {
   if (
@@ -38,7 +38,8 @@ export function getMulterStorage() {
         cb(null, { fieldName: file.fieldname })
       },
       key: (req: any, file: any, cb: any) => {
-        cb(null, `${nanoid(12)}-${file.originalname}`)
+        const safeName = file._safeName || sanitizeFilename(file.originalname)
+        cb(null, `${nanoid(12)}-${safeName}`)
       }
     })
   }
@@ -54,7 +55,8 @@ export function getMulterStorage() {
       cb(null, uploadPath)
     },
     filename: (req: any, file: any, cb: any) => {
-      cb(null, `${nanoid(12)}-${file.originalname}`)
+      const safeName = file._safeName || sanitizeFilename(file.originalname)
+      cb(null, `${nanoid(12)}-${safeName}`)
     }
   })
 }
