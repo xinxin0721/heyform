@@ -1,6 +1,6 @@
 import * as assert from 'assert'
 
-import { sanitizeFormDrafts } from '../src/utils/form-schema'
+import { sanitizeFormDrafts, validateAIFields } from '../src/utils/form-schema'
 
 function testSanitizesDraftRichText() {
   const drafts = sanitizeFormDrafts([
@@ -100,10 +100,134 @@ function testDropsUnsafeHrefProtocols() {
   assert.deepStrictEqual(drafts[0].title, [['a', ['click me']]])
 }
 
+// ---------------------------------------------------------------------------
+// validateAIFields tests
+// ---------------------------------------------------------------------------
+
+function testRejectsUnknownKind() {
+  const result = validateAIFields([
+    { id: 'f1', kind: 'bogus_kind', title: ['Hello'] }
+  ])
+  assert.strictEqual(result.valid, false)
+  assert.ok(result.error!.includes('bogus_kind'))
+}
+
+function testRejectsDuplicateIds() {
+  const result = validateAIFields([
+    { id: 'dup', kind: 'short_text', title: ['Q1'] },
+    { id: 'dup', kind: 'long_text', title: ['Q2'] }
+  ])
+  assert.strictEqual(result.valid, false)
+  assert.ok(result.error!.includes('duplicated'))
+}
+
+function testRejectsDuplicateIdsInNestedGroup() {
+  const result = validateAIFields([
+    { id: 'f1', kind: 'short_text', title: ['Q1'] },
+    {
+      id: 'g1',
+      kind: 'group',
+      title: ['Group'],
+      properties: {
+        fields: [{ id: 'f1', kind: 'short_text', title: ['Nested'] }]
+      }
+    }
+  ])
+  assert.strictEqual(result.valid, false)
+  assert.ok(result.error!.includes('duplicated'))
+}
+
+function testRejectsEmptyTitle() {
+  // empty string
+  assert.strictEqual(
+    validateAIFields([{ id: 'f1', kind: 'short_text', title: '' }]).valid,
+    false
+  )
+
+  // empty array
+  assert.strictEqual(
+    validateAIFields([{ id: 'f2', kind: 'short_text', title: [] }]).valid,
+    false
+  )
+
+  // array with only whitespace text
+  assert.strictEqual(
+    validateAIFields([{ id: 'f3', kind: 'short_text', title: ['   '] }]).valid,
+    false
+  )
+
+  // null title
+  assert.strictEqual(
+    validateAIFields([{ id: 'f4', kind: 'short_text', title: null }]).valid,
+    false
+  )
+
+  // missing title
+  assert.strictEqual(
+    validateAIFields([{ id: 'f5', kind: 'short_text' }]).valid,
+    false
+  )
+}
+
+function testRejectsUnknownKindInNestedGroup() {
+  const result = validateAIFields([
+    {
+      id: 'g1',
+      kind: 'group',
+      title: ['Group'],
+      properties: {
+        fields: [{ id: 'c1', kind: 'phantom', title: ['Bad'] }]
+      }
+    }
+  ])
+  assert.strictEqual(result.valid, false)
+  assert.ok(result.error!.includes('phantom'))
+}
+
+function testAllowsStatementFieldsWithEmptyTitle() {
+  const result = validateAIFields([
+    { id: 'w1', kind: 'welcome', title: null },
+    { id: 't1', kind: 'thank_you' },
+    { id: 's1', kind: 'statement', title: [] }
+  ])
+  assert.strictEqual(result.valid, true)
+}
+
+function testAcceptsValidFields() {
+  const result = validateAIFields([
+    { id: 'f1', kind: 'short_text', title: ['What is your name?'] },
+    {
+      id: 'f2',
+      kind: 'multiple_choice',
+      title: [['p', ['Pick one']]],
+      properties: { choices: [{ id: 'c1', label: 'A' }] }
+    },
+    {
+      id: 'g1',
+      kind: 'group',
+      title: ['Section'],
+      properties: {
+        fields: [
+          { id: 'c1', kind: 'email', title: ['Your email'] }
+        ]
+      }
+    }
+  ])
+  assert.strictEqual(result.valid, true)
+  assert.strictEqual(result.error, undefined)
+}
+
 function run() {
   testSanitizesDraftRichText()
   testSanitizesNestedGroupDrafts()
   testDropsUnsafeHrefProtocols()
+  testRejectsUnknownKind()
+  testRejectsDuplicateIds()
+  testRejectsDuplicateIdsInNestedGroup()
+  testRejectsEmptyTitle()
+  testRejectsUnknownKindInNestedGroup()
+  testAllowsStatementFieldsWithEmptyTitle()
+  testAcceptsValidFields()
 }
 
 if (require.main === module) {
