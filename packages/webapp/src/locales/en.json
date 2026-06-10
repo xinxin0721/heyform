@@ -870,6 +870,7 @@
       "1yTrend": "{{change}}% from last year",
       "report": {
         "headline": "Report",
+        "draftWarning": "This report is based on the published version of your form. Unpublished draft changes will not appear here until you publish.",
         "submission_zero": "No submissions yet",
         "submission_one": "{{count}} submission",
         "submission_other": "{{count}} submissions",

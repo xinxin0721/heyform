@@ -823,6 +823,7 @@
       "1yTrend": "比一年前 {{change}}%",
       "report": {
         "headline": "报告",
+        "draftWarning": "此报表基于已发布的表单版本。未发布的草稿变更不会出现在报表中，请发布后查看。",
         "submission_zero": "暂无提交",
         "submission_one": "{{count}} 次提交",
         "submission_other": "{{count}} 次提交",

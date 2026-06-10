@@ -52,7 +52,8 @@ export default function BuilderNavBar() {
         })
 
         updateForm({
-          canPublish: false
+          canPublish: false,
+          fields
         })
 
         router.push(`/workspace/${workspaceId}/project/${projectId}/form/${formId}/share`)

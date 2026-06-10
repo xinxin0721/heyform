@@ -31,7 +31,7 @@ export const ReportList: FC<ReportListProps> = ({ isHideFieldEnabled }) => {
   const fetch = useCallback(async () => {
     const result = await FormService.report(formId)
 
-    const fields = flattenFields(form?.drafts).filter(field =>
+    const fields = flattenFields(form?.fields).filter(field =>
       QUESTION_FIELD_KINDS.includes(field.kind)
     )
 
@@ -88,7 +88,7 @@ export const ReportList: FC<ReportListProps> = ({ isHideFieldEnabled }) => {
     }
 
     return false
-  }, [form?.drafts, formId])
+  }, [form?.fields, formId])
 
   return (
     <Async
@@ -100,7 +100,7 @@ export const ReportList: FC<ReportListProps> = ({ isHideFieldEnabled }) => {
           </Repeat>
         </div>
       }
-      refreshDeps={[form?.drafts, formId]}
+      refreshDeps={[form?.fields, formId]}
     >
       {isHideFieldEnabled && (
         <>
@@ -127,12 +127,19 @@ export const ReportList: FC<ReportListProps> = ({ isHideFieldEnabled }) => {
 
 export default function FormAnalyticsReport() {
   const { t } = useTranslation()
+  const { form } = useFormStore()
 
   return (
     <>
       <div className="ml-6 mt-12 flex items-center justify-between">
         <h2 className="hf-section-title">{t('form.analytics.report.headline')}</h2>
       </div>
+
+      {form?.canPublish && (
+        <div className="mx-6 mt-4 rounded-lg bg-amber-400/20 px-4 py-3 text-sm text-amber-700">
+          {t('form.analytics.report.draftWarning')}
+        </div>
+      )}
 
       <div className="p-6">
         <div className="heyform-report">

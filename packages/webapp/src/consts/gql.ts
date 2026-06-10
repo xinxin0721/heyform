@@ -582,6 +582,15 @@ export const FORM_DETAIL_GQL = gql`
         properties
         layout
       }
+      fields {
+        id
+        title
+        description
+        kind
+        validations
+        properties
+        layout
+      }
       hiddenFields {
         id
         name
