@@ -42,6 +42,24 @@ export async function seedTeamMember(input: SeedTeamMemberInput, opts: ConnectOp
   }
 }
 
+export async function updateFormSettings(
+  input: { formId: string; settings: Record<string, any> },
+  opts: ConnectOpts = {}
+) {
+  const connection = await mongoose.createConnection(resolveUri(opts)).asPromise()
+  try {
+    const setFields: Record<string, any> = {}
+    for (const [key, value] of Object.entries(input.settings)) {
+      setFields[`settings.${key}`] = value
+    }
+    await connection
+      .collection('formmodels')
+      .updateOne({ _id: input.formId as any }, { $set: setFields })
+  } finally {
+    await connection.close()
+  }
+}
+
 export async function seedProjectMember(
   input: { projectId: string; memberId: string },
   opts: ConnectOpts = {}

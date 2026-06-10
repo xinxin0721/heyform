@@ -24,13 +24,7 @@ export class FormPasswordResolver {
       throw new BadRequestException('The form does not exist')
     }
 
-    if (form.suspended) {
-      throw new BadRequestException('The form is suspended')
-    }
-
-    if (form.settings.active !== true) {
-      throw new BadRequestException('The form does not active')
-    }
+    this.formService.assertFormOpen(form)
 
     if (!form.settings.requirePassword || input.password !== form.settings.password) {
       throw new BadRequestException('The password does not match')

@@ -24,13 +24,7 @@ export class OpenFormResolver {
       throw new BadRequestException('The form does not exist')
     }
 
-    if (form.suspended) {
-      throw new BadRequestException('The form is suspended')
-    }
-
-    if (form.settings.active !== true) {
-      throw new BadRequestException('The form does not active')
-    }
+    this.formService.assertFormOpen(form)
 
     // Update form visit number
     await this.formAnalyticService.updateTotalVisits(form.id)

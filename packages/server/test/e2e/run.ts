@@ -2,6 +2,7 @@
 import { build as buildAuthFlows } from './auth-flows.e2e.test'
 import { build as buildAuth } from './auth.e2e.test'
 import { build as buildCatalog } from './catalog.e2e.test'
+import { build as buildFormExpiration } from './form-expiration.e2e.test'
 import { build as buildHealth } from './health.e2e.test'
 import { runSuites } from './helpers/runner'
 import { waitForReady } from './helpers/wait'
@@ -46,6 +47,7 @@ async function main() {
     buildAuthFlows(baseUrl),
     buildStatefulEdges(baseUrl),
     buildTeamFlow(baseUrl),
+    buildFormExpiration(baseUrl),
     buildPermissionMatrix(baseUrl),
     // Rate-limit suite intentionally last — it burns per-user attempt counters.
     buildRateLimit(baseUrl)

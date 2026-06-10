@@ -290,6 +290,32 @@ export class FormService {
     return true
   }
 
+  /**
+   * Throws if the form is not currently accepting submissions.
+   * Checks: suspended, active, and expiration-date window.
+   */
+  public assertFormOpen(form: FormModel): void {
+    if (form.suspended) {
+      throw new BadRequestException('The form is suspended')
+    }
+
+    if (form.settings?.active !== true) {
+      throw new BadRequestException('The form is not active')
+    }
+
+    if (form.settings.enableExpirationDate) {
+      const now = timestamp()
+
+      if (form.settings.enabledAt && now < form.settings.enabledAt) {
+        throw new BadRequestException('The form is not yet open')
+      }
+
+      if (form.settings.closedAt && form.settings.closedAt > 0 && now > form.settings.closedAt) {
+        throw new BadRequestException('The form is closed')
+      }
+    }
+  }
+
   public async findPublicForm(formId: string): Promise<Record<string, any> | undefined> {
     const form = await this.findById(formId)
 

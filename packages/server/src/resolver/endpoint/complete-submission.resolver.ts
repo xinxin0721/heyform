@@ -48,13 +48,7 @@ export class CompleteSubmissionResolver {
       throw new BadRequestException('The form does not exist')
     }
 
-    if (form.suspended) {
-      throw new BadRequestException('The form is suspended')
-    }
-
-    if (form.settings.active !== true) {
-      throw new BadRequestException('The form does not active')
-    }
+    this.formService.assertFormOpen(form)
 
     if (helper.isEmpty(form!.fields)) {
       throw new BadRequestException('The form does not have content')
