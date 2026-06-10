@@ -4,6 +4,7 @@ import { Response } from 'express'
 import { Auth, FormGuard } from '@decorator'
 import { ExportSubmissionsDto } from '@dto'
 import { flattenFields } from '@heyform-inc/answer-utils'
+import { SubmissionCategoryEnum } from '@heyform-inc/shared-types-enums'
 import { date } from '@heyform-inc/utils'
 import { ExportFileService, FormService, SubmissionService } from '@service'
 
@@ -27,7 +28,9 @@ export class ExportSubmissionsController {
       throw new BadRequestException('The form does not exist')
     }
 
-    const submissions = await this.submissionService.findAllByForm(input.formId)
+    const submissions = await this.submissionService.findAllByForm(input.formId, {
+      excludeCategory: SubmissionCategoryEnum.ARCHIVE
+    })
     if (submissions.length < 1) {
       throw new BadRequestException('The submissions does not exist')
     }

@@ -17,6 +17,7 @@ const { isValid } = helper
 interface FindSubmissionOptions {
   formId: string
   category?: SubmissionCategoryEnum
+  excludeCategory?: SubmissionCategoryEnum
   labelId?: string
   page?: number
   limit?: number
@@ -50,6 +51,7 @@ export class SubmissionService {
   async findAll({
     formId,
     category,
+    excludeCategory,
     labelId,
     page = 1,
     limit = 30
@@ -61,6 +63,8 @@ export class SubmissionService {
 
     if (helper.isValid(category)) {
       conditions.category = category
+    } else if (helper.isValid(excludeCategory)) {
+      conditions.category = { $ne: excludeCategory }
     }
 
     if (helper.isValid(labelId)) {
@@ -160,7 +164,7 @@ export class SubmissionService {
     ])
   }
 
-  public async count({ formId, category, labelId }: FindSubmissionOptions): Promise<number> {
+  public async count({ formId, category, excludeCategory, labelId }: FindSubmissionOptions): Promise<number> {
     const conditions: Record<string, any> = {
       formId,
       status: SubmissionStatusEnum.PUBLIC
@@ -168,6 +172,8 @@ export class SubmissionService {
 
     if (helper.isValid(category)) {
       conditions.category = category
+    } else if (helper.isValid(excludeCategory)) {
+      conditions.category = { $ne: excludeCategory }
     }
 
     if (helper.isValid(labelId)) {
@@ -334,16 +340,23 @@ export class SubmissionService {
     return this.submissionModel.find(conditions)
   }
 
-  async findAllByForm(formId: string): Promise<SubmissionModel[]> {
+  async findAllByForm(
+    formId: string,
+    options?: { excludeCategory?: SubmissionCategoryEnum }
+  ): Promise<SubmissionModel[]> {
     let submissions = []
     const limit = 1000
+    const excludeCategory = options?.excludeCategory
+
     const submissionCount = await this.count({
-      formId
+      formId,
+      excludeCategory
     })
 
     if (submissionCount < limit) {
       submissions = await this.findAll({
         formId,
+        excludeCategory,
         page: 1,
         limit
       })
@@ -355,6 +368,7 @@ export class SubmissionService {
         promises.push(
           this.findAll({
             formId,
+            excludeCategory,
             page: i,
             limit
           })

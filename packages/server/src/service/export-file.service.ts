@@ -6,7 +6,7 @@ import {
   STATEMENT_FIELD_KINDS
 } from '@heyform-inc/shared-types-enums'
 import { Injectable } from '@nestjs/common'
-import { parseAsync } from 'json2csv'
+import { FieldInfo, parseAsync } from 'json2csv'
 
 import { htmlUtils, parsePlainAnswer } from '@heyform-inc/answer-utils'
 import { helper, unixDate } from '@heyform-inc/utils'
@@ -31,9 +31,14 @@ export class ExportFileService {
         title: helper.isArray(field.title) ? htmlUtils.serialize(field.title) : field.title
       }))
 
-    const fields: string[] = [
+    const headerMap = this.deduplicateHeaders(selectedFormFields)
+
+    const fields: Array<string | FieldInfo<Record<string, any>>> = [
       FIELD_ID_KEY,
-      ...selectedFormFields.map(field => field.title),
+      ...selectedFormFields.map(field => ({
+        label: headerMap.get(field.id)!,
+        value: field.id
+      })),
       ...selectedHiddenFields.map(hiddenField => hiddenField.name),
       START_DATE_KEY,
       SUBMIT_DATE_KEY
@@ -53,7 +58,7 @@ export class ExportFileService {
           answer = this.parseAnswer(answer)
         }
 
-        record[field.title] = answer
+        record[field.id] = answer
       }
 
       for (const selectedHiddenField of selectedHiddenFields) {
@@ -73,6 +78,33 @@ export class ExportFileService {
     return parseAsync(records, {
       fields
     })
+  }
+
+  private deduplicateHeaders(
+    fields: Array<{ id: string; title: string }>
+  ): Map<string, string> {
+    const result = new Map<string, string>()
+
+    const totalCount = new Map<string, number>()
+    for (const field of fields) {
+      totalCount.set(field.title, (totalCount.get(field.title) || 0) + 1)
+    }
+
+    const seenCount = new Map<string, number>()
+    for (const field of fields) {
+      const title = field.title
+      const total = totalCount.get(title)!
+
+      if (total === 1) {
+        result.set(field.id, title)
+      } else {
+        const seen = (seenCount.get(title) || 0) + 1
+        seenCount.set(title, seen)
+        result.set(field.id, `${title} (${seen})`)
+      }
+    }
+
+    return result
   }
 
   private parseAnswer(answer: Answer): string {
