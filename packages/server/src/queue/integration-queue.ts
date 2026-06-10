@@ -1,6 +1,7 @@
 import { Process, Processor } from '@nestjs/bull'
 import { Job } from 'bull'
 
+import { IntegrationStatusEnum } from '@model'
 import { AppService, FormService, IntegrationService, SubmissionService } from '@service'
 import { mapToObject } from '@utils'
 
@@ -37,6 +38,10 @@ export class IntegrationQueue extends BaseQueue {
       ])
 
       if (integration && submission && form) {
+        if (integration.status !== IntegrationStatusEnum.ACTIVE) {
+          return
+        }
+
         const config = mapToObject(integration.config)
 
         await app.run({
