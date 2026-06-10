@@ -1,12 +1,16 @@
 import { Process, Processor } from '@nestjs/bull'
 
-import { FormService } from '@service'
+import { FormService } from '../service/form.service'
+import { SubmissionService } from '../service/submission.service'
 
 import { BaseQueue } from '../queue/base.queue'
 
 @Processor('DeleteFormInTrashSchedule')
 export class DeleteFormInTrashSchedule extends BaseQueue {
-  constructor(private readonly formService: FormService) {
+  constructor(
+    private readonly formService: FormService,
+    private readonly submissionService: SubmissionService
+  ) {
     super()
   }
 
@@ -15,7 +19,9 @@ export class DeleteFormInTrashSchedule extends BaseQueue {
     const forms = await this.formService.findAllInTrash()
 
     if (forms.length > 0) {
-      await this.formService.delete(forms.map(row => row.id))
+      const formIds = forms.map(row => row.id)
+      await this.formService.delete(formIds)
+      await this.submissionService.deleteAll(formIds)
     }
   }
 }
