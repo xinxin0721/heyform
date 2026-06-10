@@ -17,6 +17,7 @@ const { isValid } = helper
 interface FindSubmissionOptions {
   formId: string
   category?: SubmissionCategoryEnum
+  excludeCategory?: SubmissionCategoryEnum
   labelId?: string
   page?: number
   limit?: number
@@ -50,6 +51,7 @@ export class SubmissionService {
   async findAll({
     formId,
     category,
+    excludeCategory,
     labelId,
     page = 1,
     limit = 30
@@ -61,6 +63,10 @@ export class SubmissionService {
 
     if (helper.isValid(category)) {
       conditions.category = category
+    }
+
+    if (helper.isValid(excludeCategory)) {
+      conditions.category = { $ne: excludeCategory }
     }
 
     if (helper.isValid(labelId)) {
@@ -160,7 +166,7 @@ export class SubmissionService {
     ])
   }
 
-  public async count({ formId, category, labelId }: FindSubmissionOptions): Promise<number> {
+  public async count({ formId, category, excludeCategory, labelId }: FindSubmissionOptions): Promise<number> {
     const conditions: Record<string, any> = {
       formId,
       status: SubmissionStatusEnum.PUBLIC
@@ -168,6 +174,10 @@ export class SubmissionService {
 
     if (helper.isValid(category)) {
       conditions.category = category
+    }
+
+    if (helper.isValid(excludeCategory)) {
+      conditions.category = { $ne: excludeCategory }
     }
 
     if (helper.isValid(labelId)) {
@@ -338,12 +348,14 @@ export class SubmissionService {
     let submissions = []
     const limit = 1000
     const submissionCount = await this.count({
-      formId
+      formId,
+      excludeCategory: SubmissionCategoryEnum.ARCHIVE
     })
 
     if (submissionCount < limit) {
       submissions = await this.findAll({
         formId,
+        excludeCategory: SubmissionCategoryEnum.ARCHIVE,
         page: 1,
         limit
       })
@@ -355,6 +367,7 @@ export class SubmissionService {
         promises.push(
           this.findAll({
             formId,
+            excludeCategory: SubmissionCategoryEnum.ARCHIVE,
             page: i,
             limit
           })

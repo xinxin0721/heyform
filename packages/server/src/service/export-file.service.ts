@@ -31,9 +31,14 @@ export class ExportFileService {
         title: helper.isArray(field.title) ? htmlUtils.serialize(field.title) : field.title
       }))
 
+    // Deduplicate headers: same title gets " (1)", " (2)" suffixes.
+    // Uses field.id as the map key so repeated exports of the same form
+    // always produce identical column headers.
+    const headerMap = this.buildHeaderMap(selectedFormFields)
+
     const fields: string[] = [
       FIELD_ID_KEY,
-      ...selectedFormFields.map(field => field.title),
+      ...selectedFormFields.map(field => headerMap[field.id]),
       ...selectedHiddenFields.map(hiddenField => hiddenField.name),
       START_DATE_KEY,
       SUBMIT_DATE_KEY
@@ -53,7 +58,7 @@ export class ExportFileService {
           answer = this.parseAnswer(answer)
         }
 
-        record[field.title] = answer
+        record[headerMap[field.id]] = answer
       }
 
       for (const selectedHiddenField of selectedHiddenFields) {
@@ -73,6 +78,22 @@ export class ExportFileService {
     return parseAsync(records, {
       fields
     })
+  }
+
+  private buildHeaderMap(
+    fields: Array<{ id: string; title?: string }>
+  ): Record<string, string> {
+    const map: Record<string, string> = {}
+    const titleCount: Record<string, number> = {}
+
+    for (const field of fields) {
+      const title = field.title || ''
+      const count = titleCount[title] ?? 0
+      map[field.id] = count === 0 ? title : `${title} (${count})`
+      titleCount[title] = count + 1
+    }
+
+    return map
   }
 
   private parseAnswer(answer: Answer): string {
