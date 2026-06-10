@@ -2,6 +2,7 @@ import { Process, Processor } from '@nestjs/bull'
 import { Job } from 'bull'
 
 import { AppService, FormService, IntegrationService, SubmissionService } from '@service'
+import { IntegrationStatusEnum } from '@model'
 import { mapToObject } from '@utils'
 
 import { BaseQueue } from './base.queue'
@@ -37,6 +38,11 @@ export class IntegrationQueue extends BaseQueue {
       ])
 
       if (integration && submission && form) {
+        // Skip if integration was disabled or deleted after being enqueued
+        if (integration.status !== IntegrationStatusEnum.ACTIVE) {
+          return
+        }
+
         const config = mapToObject(integration.config)
 
         await app.run({
