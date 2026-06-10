@@ -7,9 +7,10 @@ import {
   FORM_ENCRYPTION_KEY,
   GOOGLE_RECAPTCHA_SECRET
 } from '@environments'
-import { helper } from '@heyform-inc/utils'
-import { aesDecryptObject, akismet, recaptcha } from '@utils'
+import { helper, timestamp } from '@heyform-inc/utils'
+import { aesDecryptObject, akismet, isFormOutsideTimeWindow, recaptcha } from '@utils'
 import { Logger } from '@utils'
+import { FormModel } from '@model'
 
 interface VerifySpamOptions {
   answers: any[]
@@ -23,6 +24,39 @@ export class EndpointService {
 
   constructor() {
     this.logger = new Logger('EndpointService')
+  }
+
+  /**
+   * Validates that a form is open for public interaction.
+   * Throws BadRequestException if the form is not open for any of these reasons:
+   * - Form does not exist
+   * - Form is suspended
+   * - Form is not active (settings.active !== true)
+   * - Form has not yet opened (enableExpirationDate && now < enabledAt)
+   * - Form has already closed (enableExpirationDate && now > closedAt)
+   */
+  validateFormOpen(form: FormModel | null | undefined): asserts form is FormModel {
+    if (!form) {
+      throw new BadRequestException('The form does not exist')
+    }
+
+    if (form.suspended) {
+      throw new BadRequestException('The form is suspended')
+    }
+
+    if (form.settings.active !== true) {
+      throw new BadRequestException('The form does not active')
+    }
+
+    if (isFormOutsideTimeWindow(form.settings)) {
+      const now = timestamp()
+
+      if (now < form.settings.enabledAt) {
+        throw new BadRequestException('The form is not open yet')
+      }
+
+      throw new BadRequestException('The form has closed')
+    }
   }
 
   decryptToken(token: string): Record<string, any> {

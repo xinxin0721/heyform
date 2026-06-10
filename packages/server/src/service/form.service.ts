@@ -9,7 +9,7 @@ import { TeamService } from './team.service'
 import { GOOGLE_RECAPTCHA_KEY } from '@environments'
 import { helper, pickObject, timestamp } from '@heyform-inc/utils'
 import { FormModel } from '@model'
-import { mapToObject } from '@utils'
+import { isFormOutsideTimeWindow, mapToObject } from '@utils'
 import { getUpdateQuery } from '@utils'
 
 interface UpdateFiledOptions {
@@ -314,12 +314,7 @@ export class FormService {
       }
     }
 
-    const now = timestamp()
-    if (
-      form.settings.enableExpirationDate &&
-      (now < form.settings.enabledAt ||
-        (now > form.settings.closedAt && form.settings.closedAt > 0))
-    ) {
+    if (isFormOutsideTimeWindow(form.settings)) {
       return {
         id: formId,
         teamId: form.teamId,

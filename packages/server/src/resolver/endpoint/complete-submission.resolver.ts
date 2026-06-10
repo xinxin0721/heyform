@@ -44,17 +44,7 @@ export class CompleteSubmissionResolver {
   ): Promise<CompleteSubmissionType> {
     const form = await this.formService.findById(input.formId)
 
-    if (!form) {
-      throw new BadRequestException('The form does not exist')
-    }
-
-    if (form.suspended) {
-      throw new BadRequestException('The form is suspended')
-    }
-
-    if (form.settings.active !== true) {
-      throw new BadRequestException('The form does not active')
-    }
+    this.endpointService.validateFormOpen(form)
 
     if (helper.isEmpty(form!.fields)) {
       throw new BadRequestException('The form does not have content')

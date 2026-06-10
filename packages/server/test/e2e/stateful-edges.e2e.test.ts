@@ -13,12 +13,15 @@ import {
   LEAVE_TEAM_GQL,
   MOVE_FORM_TO_TRASH_GQL,
   OPEN_FORM_GQL,
+  PUBLIC_FORM_GQL,
   PUBLISH_FORM_GQL,
   REMOVE_TEAM_MEMBER_GQL,
   RESET_TEAM_INVITE_CODE_GQL,
   RESTORE_FORM_GQL,
+  SUBMISSIONS_GQL,
   TEAMS_GQL,
   TRANSFER_TEAM_GQL,
+  UPDATE_FORM_GQL,
   UPDATE_FORM_SCHEMAS_GQL
 } from './helpers/gql'
 import { randomString, uniqueName } from './helpers/random'
@@ -261,6 +264,77 @@ export function build(baseUrl: string) {
       }
     })
     assert.ok(res.errors.length > 0)
+  })
+
+  test('openToken issued before closing cannot be used after form closes', async () => {
+    const f = await provisionForm()
+
+    // 1. Publish the form
+    await f.owner.client.gqlOk<boolean>('publishForm', PUBLISH_FORM_GQL, {
+      input: { formId: f.formId, drafts: [], version: f.version }
+    })
+
+    const now = Math.floor(Date.now() / 1000)
+
+    // 2. Enable expiration with the form currently open
+    //    enabledAt = 1 hour ago, closedAt = 1 hour from now
+    await f.owner.client.gqlOk<boolean>('updateForm', UPDATE_FORM_GQL, {
+      input: {
+        formId: f.formId,
+        active: true,
+        enableExpirationDate: true,
+        enabledAt: now - 3600,
+        closedAt: now + 3600
+      }
+    })
+
+    // 3. Open the form while it's still open — should succeed
+    const respondent = new E2EClient({ baseUrl })
+    const openToken = await respondent.gqlOk<string>('openForm', OPEN_FORM_GQL, {
+      input: { formId: f.formId }
+    })
+    assert.ok(openToken.length > 0, 'openToken should be non-empty')
+
+    // 4. Close the form by setting closedAt to the past
+    await f.owner.client.gqlOk<boolean>('updateForm', UPDATE_FORM_GQL, {
+      input: {
+        formId: f.formId,
+        enableExpirationDate: true,
+        enabledAt: now - 7200,
+        closedAt: now - 60
+      }
+    })
+
+    // 5. publicForm should report the form as closed
+    const publicForm = await respondent.gqlOk<any>('publicForm', PUBLIC_FORM_GQL, {
+      input: { formId: f.formId }
+    })
+    assert.strictEqual(publicForm.settings.active, false, 'publicForm reports closed')
+
+    // 6. openForm should reject
+    const openRes = await respondent.gql('openForm', OPEN_FORM_GQL, {
+      input: { formId: f.formId }
+    })
+    assert.ok(openRes.errors.length > 0, 'openForm must reject after close')
+    assert.match(openRes.errors[0].message, /closed|not active/i)
+
+    // 7. completeSubmission with the pre-close openToken should reject
+    const submitRes = await respondent.gql('completeSubmission', COMPLETE_SUBMISSION_GQL, {
+      input: {
+        formId: f.formId,
+        answers: {},
+        hiddenFields: [],
+        openToken
+      }
+    })
+    assert.ok(submitRes.errors.length > 0, 'completeSubmission must reject after close')
+    assert.match(submitRes.errors[0].message, /closed|not active/i)
+
+    // 8. Verify no submission was created
+    const inbox = await f.owner.client.gqlOk<any>('submissions', SUBMISSIONS_GQL, {
+      input: { formId: f.formId }
+    })
+    assert.strictEqual(inbox.total, 0, 'no submissions should exist after close')
   })
 
   return suite

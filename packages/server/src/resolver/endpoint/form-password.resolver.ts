@@ -5,13 +5,16 @@ import { VerifyPasswordInput } from '@graphql'
 import { EndpointAnonymousIdGuard } from '@guard'
 import { timestamp } from '@heyform-inc/utils'
 import { Args, Query, Resolver } from '@nestjs/graphql'
-import { FormService } from '@service'
+import { EndpointService, FormService } from '@service'
 import { aesEncryptObject } from '@utils'
 
 @Resolver()
 @UseGuards(EndpointAnonymousIdGuard)
 export class FormPasswordResolver {
-  constructor(private readonly formService: FormService) {}
+  constructor(
+    private readonly formService: FormService,
+    private readonly endpointService: EndpointService
+  ) {}
 
   @Query(returns => String)
   async verifyFormPassword(
@@ -20,17 +23,7 @@ export class FormPasswordResolver {
   ): Promise<string> {
     const form = await this.formService.findById(input.formId)
 
-    if (!form) {
-      throw new BadRequestException('The form does not exist')
-    }
-
-    if (form.suspended) {
-      throw new BadRequestException('The form is suspended')
-    }
-
-    if (form.settings.active !== true) {
-      throw new BadRequestException('The form does not active')
-    }
+    this.endpointService.validateFormOpen(form)
 
     if (!form.settings.requirePassword || input.password !== form.settings.password) {
       throw new BadRequestException('The password does not match')
