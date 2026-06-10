@@ -573,6 +573,15 @@ export const FORM_DETAIL_GQL = gql`
         metaDescription
         metaOGImageUrl
       }
+      fields {
+        id
+        title
+        description
+        kind
+        validations
+        properties
+        layout
+      }
       drafts {
         id
         title

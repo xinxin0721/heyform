@@ -112,7 +112,9 @@ export default function FormSubmissions() {
       title: t('form.builder.question.submitDate')
     }
 
-    const questionFields = flattenFields(form?.drafts || []).filter(row =>
+    // Use published fields for display; fall back to drafts for never-published forms
+    const sourceFields = form?.fields ?? form?.drafts
+    const questionFields = flattenFields(sourceFields || []).filter(row =>
       QUESTION_FIELD_KINDS.includes(row.kind)
     )
 
@@ -129,7 +131,7 @@ export default function FormSubmissions() {
     }))
 
     return [submitDateField, ...questionFields, ...variables, ...hiddenFields] as FormField[]
-  }, [form?.drafts, form?.hiddenFields, form?.variables, t])
+  }, [form?.fields, form?.drafts, form?.hiddenFields, form?.variables, t])
 
   async function fetch({ current, pageSize }: TableFetchParams) {
     const { total, submissions } = await SubmissionService.submissions({

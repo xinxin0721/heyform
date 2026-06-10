@@ -1119,6 +1119,9 @@ export class FormType {
   //
 
   @Field(type => [FormFieldType], { nullable: true })
+  fields?: FormField[]
+
+  @Field(type => [FormFieldType], { nullable: true })
   drafts?: FormField[]
 
   @Field(type => [HiddenFieldType], { nullable: true })

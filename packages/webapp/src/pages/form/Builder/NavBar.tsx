@@ -51,7 +51,10 @@ export default function BuilderNavBar() {
           drafts: fields
         })
 
+        // Re-fetch form detail to refresh published fields and drafts in store
+        const detail = await FormService.detail(formId)
         updateForm({
+          ...detail,
           canPublish: false
         })
 

@@ -31,7 +31,9 @@ export const ReportList: FC<ReportListProps> = ({ isHideFieldEnabled }) => {
   const fetch = useCallback(async () => {
     const result = await FormService.report(formId)
 
-    const fields = flattenFields(form?.drafts).filter(field =>
+    // Use published fields for report display; fall back to drafts for never-published forms
+    const sourceFields = form?.fields ?? form?.drafts
+    const fields = flattenFields(sourceFields).filter(field =>
       QUESTION_FIELD_KINDS.includes(field.kind)
     )
 
@@ -88,7 +90,7 @@ export const ReportList: FC<ReportListProps> = ({ isHideFieldEnabled }) => {
     }
 
     return false
-  }, [form?.drafts, formId])
+  }, [form?.fields, form?.drafts, formId])
 
   return (
     <Async
@@ -100,7 +102,7 @@ export const ReportList: FC<ReportListProps> = ({ isHideFieldEnabled }) => {
           </Repeat>
         </div>
       }
-      refreshDeps={[form?.drafts, formId]}
+      refreshDeps={[form?.fields, form?.drafts, formId]}
     >
       {isHideFieldEnabled && (
         <>
