@@ -129,6 +129,12 @@ export function applyLogicToFields(
         if (field.isTouched) {
           const jumpFieldId = (action as NavigateAction).fieldId
           const jumpIndex = fields!.findIndex(f => f.id === jumpFieldId)
+
+          // Skip this navigate if the target field no longer exists
+          if (jumpIndex < 0) {
+            continue
+          }
+
           const isExists = !!result.fields.find(f => f.id === jumpFieldId)
 
           // Logic jump only works when sending the respondent forward in the form

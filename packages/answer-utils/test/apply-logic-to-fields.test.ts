@@ -404,3 +404,66 @@ test('apply to fields with thank you page', () => {
   expect(result.fields.length).toBe(1)
   expect(result.fields[0].id).toBe(fields[0].id)
 })
+
+test('skip navigate when target field does not exist', () => {
+  const _logics: Logic[] = [
+    {
+      fieldId: 'id_short_text',
+      payloads: [
+        {
+          id: 'p_stale',
+          condition: {
+            comparison: ComparisonEnum.CONTAINS,
+            expected: 'kitty'
+          },
+          action: {
+            kind: ActionEnum.NAVIGATE,
+            fieldId: 'non_existent_field'
+          }
+        }
+      ]
+    }
+  ]
+
+  const result = applyLogicToFields(fields, _logics, undefined, {
+    id_short_text: 'hello kitty'
+  })
+  expect(result.fields.map(f => f.id)).toStrictEqual(fields.map(f => f.id))
+})
+
+test('fall through to next navigate when first target does not exist', () => {
+  const _logics: Logic[] = [
+    {
+      fieldId: 'id_short_text',
+      payloads: [
+        {
+          id: 'p_stale',
+          condition: {
+            comparison: ComparisonEnum.CONTAINS,
+            expected: 'kitty'
+          },
+          action: {
+            kind: ActionEnum.NAVIGATE,
+            fieldId: 'non_existent_field'
+          }
+        },
+        {
+          id: 'p_valid',
+          condition: {
+            comparison: ComparisonEnum.CONTAINS,
+            expected: 'kitty'
+          },
+          action: {
+            kind: ActionEnum.NAVIGATE,
+            fieldId: 'id_date'
+          }
+        }
+      ]
+    }
+  ]
+
+  const result = applyLogicToFields(fields, _logics, undefined, {
+    id_short_text: 'hello kitty'
+  })
+  expect(result.fields.map(f => f.id)).toStrictEqual(['id_short_text', 'id_date'])
+})

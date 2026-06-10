@@ -2,6 +2,7 @@ import { BadRequestException, HttpStatus } from '@nestjs/common'
 
 import { Auth, FormGuard } from '@decorator'
 import { FormSchemasType, UpdateFormSchemasInput } from '@graphql'
+import { collectFieldIds, sanitizeLogics, sanitizeVariableLogics } from '@heyform-inc/answer-utils'
 import { timestamp } from '@heyform-inc/utils'
 import { Args, Mutation, Resolver } from '@nestjs/graphql'
 import { FormService } from '@service'
@@ -27,10 +28,23 @@ export class UpdateFormSchemasResolver {
 
     const drafts = sanitizeFormDrafts(input.drafts)
 
-    const updates = {
+    // Clean up logics and variables that reference deleted fields
+    const validFieldIds = collectFieldIds(drafts)
+    const cleanedLogics = sanitizeLogics(form.logics, validFieldIds)
+    const cleanedVariables = sanitizeVariableLogics(form.variables, validFieldIds)
+
+    const updates: Record<string, any> = {
       _drafts: JSON.stringify(drafts),
       fieldsUpdatedAt: timestamp(),
       version: input.version + 1
+    }
+
+    if (JSON.stringify(cleanedLogics) !== JSON.stringify(form.logics || [])) {
+      updates.logics = cleanedLogics
+    }
+
+    if (JSON.stringify(cleanedVariables) !== JSON.stringify(form.variables || [])) {
+      updates.variables = cleanedVariables
     }
 
     await this.formService.update(input.formId, updates)

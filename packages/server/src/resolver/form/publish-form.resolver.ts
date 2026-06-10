@@ -2,6 +2,7 @@ import { BadRequestException, HttpStatus } from '@nestjs/common'
 
 import { Auth, FormGuard, Team, User } from '@decorator'
 import { UpdateFormSchemasInput } from '@graphql'
+import { collectFieldIds, findStaleFieldRefs } from '@heyform-inc/answer-utils'
 import { helper, timestamp } from '@heyform-inc/utils'
 import { TeamModel, UserModel } from '@model'
 import { Args, Mutation, Resolver } from '@nestjs/graphql'
@@ -34,6 +35,18 @@ export class PublishFormResolver {
     }
 
     const drafts = sanitizeFormDrafts(input.drafts)
+
+    // Block publish if logics or variables still reference deleted fields
+    const validFieldIds = collectFieldIds(drafts)
+    const staleRefs = findStaleFieldRefs(form.logics, form.variables, validFieldIds)
+
+    if (staleRefs.length > 0) {
+      throw new BadRequestException({
+        statusCode: HttpStatus.BAD_REQUEST,
+        error: 'stale_logic_references',
+        message: `Logic rules reference non-existent fields: ${staleRefs.join(', ')}`
+      })
+    }
 
     const updates: Record<string, any> = {
       fields: drafts,
