@@ -8,9 +8,10 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express'
 import { extname } from 'path'
 
-import { getMulterStorage } from '@config'
+import { getMulterStorage, removeUploadedFile } from '@config'
 import { APP_HOMEPAGE_URL, S3_PUBLIC_URL, UPLOAD_FILE_SIZE, UPLOAD_FILE_TYPES } from '@environments'
 import { helper } from '@heyform-inc/utils'
+import { sanitizeFilename } from '@utils'
 
 const BLOCKED_UPLOAD_EXTENSIONS = new Set(['.svg', '.svgz'])
 const BLOCKED_UPLOAD_MIME_TYPES = new Set(['image/svg+xml', 'application/svg+xml'])
@@ -41,6 +42,13 @@ export class UploadController {
     })
   )
   async index(@UploadedFile() file: any): Promise<{ filename: string; url: string; size: number }> {
+    if (!file || file.size === 0) {
+      if (file) {
+        await removeUploadedFile(file)
+      }
+      throw new BadRequestException('File is empty')
+    }
+
     let url: string =
       APP_HOMEPAGE_URL.replace(/\/+$/, '') + `/static/upload/${encodeURIComponent(file.filename)}`
 
@@ -53,7 +61,7 @@ export class UploadController {
     }
 
     return {
-      filename: file.originalname,
+      filename: sanitizeFilename(file.originalname),
       size: file.size,
       url
     }

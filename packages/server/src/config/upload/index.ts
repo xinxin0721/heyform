@@ -1,4 +1,5 @@
-import { S3Client } from '@aws-sdk/client-s3'
+import { DeleteObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { promises as fs } from 'fs'
 import { mkdirpSync, pathExistsSync } from 'fs-extra'
 import { diskStorage } from 'multer'
 import * as multerS3 from 'multer-s3'
@@ -12,8 +13,13 @@ import {
   UPLOAD_DIR
 } from '@environments'
 import { helper, nanoid } from '@heyform-inc/utils'
+import { sanitizeFilename } from '@utils'
 
-export function getMulterStorage() {
+let _s3Client: S3Client | null = null
+
+function getS3Client(): S3Client | null {
+  if (_s3Client) return _s3Client
+
   if (
     helper.isValid(S3_ENDPOINT) &&
     helper.isValid(S3_REGION) &&
@@ -21,7 +27,7 @@ export function getMulterStorage() {
     helper.isValid(S3_ACCESS_KEY_ID) &&
     helper.isValid(S3_SECRET_ACCESS_KEY)
   ) {
-    const s3 = new S3Client({
+    _s3Client = new S3Client({
       endpoint: S3_ENDPOINT,
       region: S3_REGION,
       credentials: {
@@ -29,7 +35,15 @@ export function getMulterStorage() {
         secretAccessKey: S3_SECRET_ACCESS_KEY
       }
     })
+  }
 
+  return _s3Client
+}
+
+export function getMulterStorage() {
+  const s3 = getS3Client()
+
+  if (s3) {
     return multerS3({
       s3,
       acl: 'public-read',
@@ -38,7 +52,7 @@ export function getMulterStorage() {
         cb(null, { fieldName: file.fieldname })
       },
       key: (req: any, file: any, cb: any) => {
-        cb(null, `${nanoid(12)}-${file.originalname}`)
+        cb(null, `${nanoid(12)}-${sanitizeFilename(file.originalname)}`)
       }
     })
   }
@@ -54,7 +68,23 @@ export function getMulterStorage() {
       cb(null, uploadPath)
     },
     filename: (req: any, file: any, cb: any) => {
-      cb(null, `${nanoid(12)}-${file.originalname}`)
+      cb(null, `${nanoid(12)}-${sanitizeFilename(file.originalname)}`)
     }
   })
+}
+
+/**
+ * Remove an uploaded file from storage after post-upload validation fails.
+ */
+export async function removeUploadedFile(file: any): Promise<void> {
+  if (file.key) {
+    const s3 = getS3Client()
+    if (s3) {
+      await s3
+        .send(new DeleteObjectCommand({ Bucket: S3_BUCKET, Key: file.key }))
+        .catch(() => {})
+    }
+  } else if (file.path) {
+    await fs.unlink(file.path).catch(() => {})
+  }
 }
