@@ -24,7 +24,7 @@ import { helper, hs, parseJson } from '@heyform-inc/utils'
 import { FormModel, TeamModel, UserModel } from '@model'
 import { Args, Mutation, Resolver } from '@nestjs/graphql'
 import { FormService, OpenAIService } from '@service'
-import { Logger, parseAIJson } from '@utils'
+import { Logger, parseAIJson, sanitizeFormDrafts, validateAIFields } from '@utils'
 import { GraphQLJSONObject } from 'graphql-type-json'
 
 interface AIFormResult {
@@ -78,13 +78,16 @@ export class AIResolver {
       throw new InternalServerErrorException('Failed to generate question object')
     }
 
+    validateAIFields(json.fields)
+    const sanitizedFields = sanitizeFormDrafts(json.fields)
+
     return this.formService.create({
       teamId: team.id,
       projectId: input.projectId,
       memberId: user.id,
       name: helper.isValid(json.name?.trim()) ? json.name.trim() : input.topic,
       fields: [],
-      _drafts: JSON.stringify(json.fields),
+      _drafts: JSON.stringify(sanitizedFields),
       fieldsUpdatedAt: 0,
       settings: {
         active: false,
@@ -125,7 +128,8 @@ export class AIResolver {
       throw new InternalServerErrorException('Failed to create fields')
     }
 
-    return fields
+    validateAIFields(fields)
+    return sanitizeFormDrafts(fields)
   }
 
   @Mutation(returns => [GraphQLJSONObject])

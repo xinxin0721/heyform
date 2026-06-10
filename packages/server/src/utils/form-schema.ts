@@ -1,4 +1,8 @@
 import { htmlUtils } from '@heyform-inc/answer-utils'
+import { FieldKindEnum } from '@heyform-inc/shared-types-enums'
+import { BadRequestException } from '@nestjs/common'
+
+const VALID_FIELD_KINDS = new Set(Object.values(FieldKindEnum))
 
 const ALLOWED_BLOCK_TAGS = ['div', 'h1', 'h2', 'h3', 'p', 'br']
 const ALLOWED_TAGS = [
@@ -133,4 +137,48 @@ function sanitizeField(field: Record<string, any>): Record<string, any> {
 
 export function sanitizeFormDrafts(drafts: any[]): any[] {
   return drafts.map(sanitizeField)
+}
+
+function isTitleEmpty(title: unknown): boolean {
+  if (title == null) return true
+  if (typeof title === 'string') return title.trim().length === 0
+  if (Array.isArray(title)) {
+    if (title.length === 0) return true
+    return title.every(item => typeof item === 'string' && item.trim().length === 0)
+  }
+  return true
+}
+
+function collectFields(fields: any[]): any[] {
+  const all: any[] = []
+  for (const field of fields) {
+    all.push(field)
+    if (Array.isArray(field.properties?.fields)) {
+      all.push(...collectFields(field.properties.fields))
+    }
+  }
+  return all
+}
+
+export function validateAIFields(fields: any[]): void {
+  const allFields = collectFields(fields)
+
+  for (const field of allFields) {
+    if (!VALID_FIELD_KINDS.has(field.kind)) {
+      throw new BadRequestException(`Invalid field kind: ${field.kind}`)
+    }
+
+    if (isTitleEmpty(field.title)) {
+      throw new BadRequestException(`Field "${field.id}" has an empty title`)
+    }
+  }
+
+  const ids = allFields.map(f => f.id)
+  const seen = new Set<string>()
+  for (const id of ids) {
+    if (seen.has(id)) {
+      throw new BadRequestException(`Duplicate field id: ${id}`)
+    }
+    seen.add(id)
+  }
 }
